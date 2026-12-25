@@ -78,8 +78,9 @@ export async function POST(request) {
     ].join("\n")
 
     const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [{ role: "user", content: prompt }]
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" }
     })
 
     const text = completion.choices[0].message.content
