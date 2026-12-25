@@ -7,10 +7,15 @@ async function getLastfmData(artistName) {
   const base = "https://ws.audioscrobbler.com/2.0/"
   const enc = encodeURIComponent(artistName)
 
+  if (!key) {
+    console.warn("LASTFM_API_KEY is missing")
+    return { listeners: 0, tags: [], similar: [], obscurity: null }
+  }
+
   try {
     const [infoRes, similarRes] = await Promise.all([
-      fetch(`${base}?method=artist.getinfo&artist=${enc}&api_key=${key}&format=json`),
-      fetch(`${base}?method=artist.getsimilar&artist=${enc}&api_key=${key}&format=json&limit=4`)
+      fetch(`${base}?method=artist.getinfo&artist=${enc}&autocorrect=1&api_key=${key}&format=json`),
+      fetch(`${base}?method=artist.getsimilar&artist=${enc}&autocorrect=1&api_key=${key}&format=json&limit=4`)
     ])
 
     const [infoData, similarData] = await Promise.all([
@@ -18,12 +23,16 @@ async function getLastfmData(artistName) {
       similarRes.json()
     ])
 
+    if (infoData.error) {
+      console.warn(`Last.fm: ${artistName} ->`, infoData.message)
+      return { listeners: 0, tags: [], similar: [], obscurity: null }
+    }
+
     const listeners = parseInt(infoData.artist?.stats?.listeners || "0")
     const tags = infoData.artist?.tags?.tag?.map(t => t.name).slice(0, 4) || []
     const similar = similarData.similarartists?.artist?.map(a => a.name) || []
 
-    // obscurity score: fewer listeners = more obscure
-    let obscurity = "unknown"
+    let obscurity = null
     if (listeners > 0) {
       if (listeners < 10000) obscurity = "extremely underground"
       else if (listeners < 100000) obscurity = "very underground"
@@ -34,10 +43,12 @@ async function getLastfmData(artistName) {
 
     return { listeners, tags, similar, obscurity }
 
-  } catch {
-    return { listeners: 0, tags: [], similar: [], obscurity: "unknown" }
+  } catch (err) {
+    console.warn(`Last.fm failed for ${artistName}:`, err.message)
+    return { listeners: 0, tags: [], similar: [], obscurity: null }
   }
 }
+
 
 export async function POST(request) {
   try {
