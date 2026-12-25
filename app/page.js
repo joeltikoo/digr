@@ -167,24 +167,29 @@ export default function Home() {
   }
 
   async function dig() {
-    if (!vibe && !seeds && !refs) return
-    setLoading(true)
-    setResults([])
-    setError('')
-    try {
-      const res = await fetch('/api/recommend', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vibe, seeds, refs })
-      })
-      const data = await res.json()
-      if (data.error) throw new Error(data.error)
-      setResults(data.artists)
-    } catch (err) {
-      setError('something went wrong, try again')
+  if (!vibe && !seeds && !refs) return
+  setLoading(true)
+  setResults([])
+  setError('')
+  try {
+    const res = await fetch('/api/recommend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vibe, seeds, refs })
+    })
+    const data = await res.json()
+    if (res.status === 429) {
+      setError(data.error)
+      setLoading(false)
+      return
     }
-    setLoading(false)
+    if (data.error) throw new Error(data.error)
+    setResults(data.artists)
+  } catch (err) {
+    setError('something went wrong, try again')
   }
+  setLoading(false)
+}
 
   return (
     <main className="min-h-screen" style={{backgroundColor: 'var(--color-bg)', color: 'var(--color-text)'}}>
