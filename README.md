@@ -4,7 +4,7 @@ Find underground and niche music you've never heard of.
 
 Describe a vibe, drop some artists you already like, and DIGR uses AI to surface niche artist recommendations the algorithm never shows you — with tracks and albums to start with.
 
-**Live at: [digrai.vercel.app](https://digrai.vercel.app)**
+**Live at: [https://digr.cc.cd](https://digr.cc.cd) || [digrai.vercel.app](https://digrai.vercel.app)**
 
 ---
 
