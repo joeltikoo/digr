@@ -178,41 +178,69 @@ export default function Home() {
             <p className="text-sm" style={{color: 'var(--color-muted)'}}>{results.length} artists found</p>
             {results.map((a, i) => (
               <div key={i} className="border rounded-lg p-5 transition card-hover" style={{borderColor: 'var(--color-border)'}}>
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h2 className="font-bold text-lg">{a.name}</h2>
-                    <p className="text-sm" style={{color: 'var(--color-muted)'}}>{a.genre}</p>
+
+                {/* image + name + vibe */}
+                <div className="flex justify-between items-start mb-3 gap-3">
+                  <div className="flex items-center gap-3">
+                    {a.image && (
+                      <img
+                        src={a.image}
+                        alt=""
+                        className="w-12 h-12 rounded-full object-cover"
+                        style={{backgroundColor: 'var(--color-border)'}}
+                      />
+                    )}
+                    <div>
+                      <h2 className="font-bold text-lg">{a.name}</h2>
+                      <p className="text-sm" style={{color: 'var(--color-muted)'}}>{a.genre}</p>
+                    </div>
                   </div>
-                  <span className="text-xs border px-2 py-1 rounded" style={{color: 'var(--color-muted)', borderColor: 'var(--color-border)'}}>
+                  <span className="text-xs border px-2 py-1 rounded shrink-0" style={{color: 'var(--color-muted)', borderColor: 'var(--color-border)'}}>
                     {a.vibe}
                   </span>
                 </div>
 
                 <p className="text-sm mb-3" style={{color: 'var(--color-muted-strong)'}}>{a.why}</p>
 
-                {a.tags?.length > 0 && (
-                  <div className="flex gap-2 flex-wrap mb-3">
-                    {a.tags.map((tag, j) => (
-                      <span key={j} className="text-xs border px-2 py-1 rounded" style={{color: 'var(--color-muted)', borderColor: 'var(--color-border)'}}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {a.obscurity && (
+                {/* obscurity */}
+                {a.obscurity ? (
                   <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>
                     obscurity: <span className="opacity-80">{a.obscurity}</span>
-                    {a.listeners > 0 && (
-                      <span className="ml-2">({a.listeners.toLocaleString()} listeners)</span>
+                    {a.fans > 0 && (
+                      <span className="ml-2">({a.fans.toLocaleString()} fans on Deezer)</span>
                     )}
+                  </p>
+                ) : (
+                  a.onDeezer === false && (
+                    <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>not found on Deezer</p>
+                  )
+                )}
+
+                {/* similar artists */}
+                {a.similar?.length > 0 && (
+                  <p className="text-xs mb-3" style={{color: 'var(--color-muted-strong)'}}>
+                    similar: <span className="opacity-80">{a.similar.join(', ')}</span>
                   </p>
                 )}
 
-                {a.similar?.length > 0 && (
-                  <p className="text-xs mb-4" style={{color: 'var(--color-muted-strong)'}}>
-                    similar: <span className="opacity-80">{a.similar.join(', ')}</span>
-                  </p>
+                {/* 30s preview */}
+                {a.previewUrl && (
+                  <div className="mb-3">
+                    <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>
+                      preview: <span className="opacity-80">{a.previewTitle}</span>
+                      {a.deezerUrl && (
+                        <a
+                          href={a.deezerUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-2 underline"
+                        >
+                          open on Deezer
+                        </a>
+                      )}
+                    </p>
+                    <audio controls preload="none" src={a.previewUrl} className="w-full h-8" />
+                  </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-4 mt-3">
