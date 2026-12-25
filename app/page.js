@@ -6,16 +6,44 @@ import { useState, useEffect, useRef } from 'react'
 let currentAudio = null
 
 const PLATFORMS = [
-  { key: 'spotify', name: 'Spotify', short: 'SP', url: q => `https://open.spotify.com/search/${encodeURIComponent(q)}` },
-  { key: 'youtube', name: 'YouTube', short: 'YT', url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
-  { key: 'soundcloud', name: 'SoundCloud', short: 'SC', url: q => `https://soundcloud.com/search?q=${encodeURIComponent(q)}` },
-  { key: 'lastfm', name: 'Last.fm', short: 'FM', url: q => `https://www.last.fm/search?q=${encodeURIComponent(q)}` }
+  {
+    key: 'spotify',
+    name: 'Spotify',
+    color: '#1DB954',
+    url: q => `https://open.spotify.com/search/${encodeURIComponent(q)}`,
+    path: 'M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z'
+  },
+  {
+    key: 'youtube',
+    name: 'YouTube',
+    color: '#FF0000',
+    url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,
+    path: 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z'
+  },
+  {
+    key: 'soundcloud',
+    name: 'SoundCloud',
+    color: '#FF5500',
+    url: q => `https://soundcloud.com/search?q=${encodeURIComponent(q)}`,
+    path: 'M23.999 14.165c-.052 1.796-1.612 3.169-3.4 3.169h-8.18a.68.68 0 0 1-.675-.683V7.862a.747.747 0 0 1 .452-.724s.75-.513 2.333-.513a5.364 5.364 0 0 1 2.763.755 5.433 5.433 0 0 1 2.57 3.54c.282-.08.574-.121.868-.12.884 0 1.73.358 2.347.992s.948 1.49.922 2.373ZM10.721 8.421c.247 2.98.427 5.697 0 8.672a.264.264 0 0 1-.53 0c-.395-2.946-.22-5.718 0-8.672a.264.264 0 0 1 .53 0ZM9.072 9.448c.285 2.659.37 4.986-.006 7.655a.277.277 0 0 1-.55 0c-.331-2.63-.256-5.02 0-7.655a.277.277 0 0 1 .556 0Zm-1.663-.257c.27 2.726.39 5.171 0 7.904a.266.266 0 0 1-.532 0c-.38-2.69-.257-5.21 0-7.904a.266.266 0 0 1 .532 0Zm-1.647.77a26.108 26.108 0 0 1-.008 7.147.272.272 0 0 1-.542 0 27.955 27.955 0 0 1 0-7.147.275.275 0 0 1 .55 0Zm-1.67 1.769c.421 1.865.228 3.5-.029 5.388a.257.257 0 0 1-.514 0c-.21-1.858-.398-3.549 0-5.389a.272.272 0 0 1 .543 0Zm-1.655-.273c.388 1.897.26 3.508-.01 5.412-.026.28-.514.283-.54 0-.244-1.878-.347-3.54-.01-5.412a.283.283 0 0 1 .56 0Zm-1.668.911c.4 1.268.257 2.292-.026 3.572a.257.257 0 0 1-.514 0c-.241-1.262-.354-2.312-.023-3.572a.283.283 0 0 1 .563 0Z'
+  },
+  {
+    key: 'lastfm',
+    name: 'Last.fm',
+    color: '#D51007',
+    url: q => `https://www.last.fm/search?q=${encodeURIComponent(q)}`,
+    path: 'M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.382 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.93-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z'
+  }
 ]
 
-// compact = short labels (SP / YT / SC / FM) for track and album rows
+// small brand icons that link to a search on each platform.
+// compact = slightly smaller, used under tracks and albums
 function SearchLinks({ query, compact = false }) {
+  const box = compact ? 'w-5 h-5' : 'w-6 h-6'
+  const icon = compact ? 'w-3 h-3' : 'w-3.5 h-3.5'
+
   return (
-    <div className={`flex flex-wrap items-center ${compact ? 'gap-2 mt-0.5' : 'gap-3'}`}>
+    <div className="flex items-center gap-0.5">
       {PLATFORMS.map(p => (
         <a
           key={p.key}
@@ -24,10 +52,12 @@ function SearchLinks({ query, compact = false }) {
           rel="noopener noreferrer"
           title={`Search "${query}" on ${p.name}`}
           aria-label={`Search ${query} on ${p.name}`}
-          className="text-xs underline-offset-2 hover:underline transition"
-          style={{color: 'var(--color-muted-strong)'}}
+          style={{ '--brand': p.color }}
+          className={`${box} inline-flex items-center justify-center rounded transition-colors text-[color:var(--color-muted-strong)] hover:text-[color:var(--brand)]`}
         >
-          {compact ? p.short : p.name}
+          <svg className={icon} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={p.path} />
+          </svg>
         </a>
       ))}
     </div>
@@ -322,9 +352,9 @@ export default function Home() {
 
                 <p className="text-sm mb-3" style={{color: 'var(--color-muted-strong)'}}>{a.why}</p>
 
-                {/* artist search links */}
-                <div className="mb-3">
-                  <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>listen on</p>
+                {/* artist search icons */}
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-xs" style={{color: 'var(--color-muted-strong)'}}>listen on</span>
                   <SearchLinks query={a.name} />
                 </div>
 
@@ -369,7 +399,7 @@ export default function Home() {
                   </div>
                 )}
 
-                {/* tracks + albums, each with search links */}
+                {/* tracks + albums, each with search icons */}
                 <div className="grid grid-cols-2 gap-4 mt-3">
                   <div>
                     <p className="text-xs uppercase tracking-widest mb-2" style={{color: 'var(--color-muted-strong)'}}>tracks</p>
