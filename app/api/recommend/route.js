@@ -3,8 +3,41 @@ import Groq from "groq-sdk"
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 const DEEZER = "https://api.deezer.com"
 
-// obscurity cutoffs based on Deezer fan counts.
-// these are starting guesses, tune them after checking the logs
+// ---------- rate limiting ----------
+const RATE_LIMIT = 10          // max requests
+const WINDOW_MS = 60 * 1000    // per 60 seconds
+const hits = new Map()         // ip -> array of request timestamps
+
+function getIp(request) {
+  const fwd = request.headers.get("x-forwarded-for")
+  if (fwd) return fwd.split(",")[0].trim()
+  return request.headers.get("x-real-ip") || "unknown"
+}
+
+function checkRateLimit(ip) {
+  const now = Date.now()
+  const recent = (hits.get(ip) || []).filter(t => now - t < WINDOW_MS)
+
+  if (recent.length >= RATE_LIMIT) {
+    const retryAfter = Math.ceil((WINDOW_MS - (now - recent[0])) / 1000)
+    hits.set(ip, recent)
+    return { limited: true, retryAfter }
+  }
+
+  recent.push(now)
+  hits.set(ip, recent)
+
+  // occasional cleanup so the map doesn't grow forever
+  if (hits.size > 5000) {
+    for (const [key, times] of hits) {
+      if (times.every(t => now - t >= WINDOW_MS)) hits.delete(key)
+    }
+  }
+
+  return { limited: false, retryAfter: 0 }
+}
+
+// ---------- deezer ----------
 const LEVELS = [
   { max: 1000, label: "extremely underground" },
   { max: 10000, label: "very underground" },
@@ -45,7 +78,6 @@ async function getDeezerData(artistName) {
       `/search/artist?q=${encodeURIComponent(artistName)}&limit=5`
     )
 
-    // only accept an exact name match so we don't enrich the wrong artist
     const target = norm(artistName)
     const match = (search.data || []).find(a => norm(a.name) === target)
     if (!match) return empty
@@ -81,7 +113,18 @@ async function getDeezerData(artistName) {
   }
 }
 
+// ---------- route ----------
 export async function POST(request) {
+  const ip = getIp(request)
+  const { limited, retryAfter } = checkRateLimit(ip)
+
+  if (limited) {
+    return Response.json(
+      { error: `Too many requests. Try again in ${retryAfter} seconds.` },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    )
+  }
+
   try {
     const { vibe, seeds, refs } = await request.json()
 
@@ -133,7 +176,6 @@ export async function POST(request) {
     const data = JSON.parse(match[0])
     if (!Array.isArray(data.artists)) throw new Error("bad response format")
 
-    // drop any seed artists the model echoed back
     const seedSet = new Set(
       (seeds || "").split(",").map(s => norm(s.trim())).filter(Boolean)
     )
