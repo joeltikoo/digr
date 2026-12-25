@@ -5,6 +5,35 @@ import { useState, useEffect, useRef } from 'react'
 // keeps track of whichever clip is playing so only one plays at a time
 let currentAudio = null
 
+const PLATFORMS = [
+  { key: 'spotify', name: 'Spotify', short: 'SP', url: q => `https://open.spotify.com/search/${encodeURIComponent(q)}` },
+  { key: 'youtube', name: 'YouTube', short: 'YT', url: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+  { key: 'soundcloud', name: 'SoundCloud', short: 'SC', url: q => `https://soundcloud.com/search?q=${encodeURIComponent(q)}` },
+  { key: 'lastfm', name: 'Last.fm', short: 'FM', url: q => `https://www.last.fm/search?q=${encodeURIComponent(q)}` }
+]
+
+// compact = short labels (SP / YT / SC / FM) for track and album rows
+function SearchLinks({ query, compact = false }) {
+  return (
+    <div className={`flex flex-wrap items-center ${compact ? 'gap-2 mt-0.5' : 'gap-3'}`}>
+      {PLATFORMS.map(p => (
+        <a
+          key={p.key}
+          href={p.url(query)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Search "${query}" on ${p.name}`}
+          aria-label={`Search ${query} on ${p.name}`}
+          className="text-xs underline-offset-2 hover:underline transition"
+          style={{color: 'var(--color-muted-strong)'}}
+        >
+          {compact ? p.short : p.name}
+        </a>
+      ))}
+    </div>
+  )
+}
+
 function formatTime(s) {
   if (!s || isNaN(s)) return '0:00'
   const m = Math.floor(s / 60)
@@ -167,29 +196,29 @@ export default function Home() {
   }
 
   async function dig() {
-  if (!vibe && !seeds && !refs) return
-  setLoading(true)
-  setResults([])
-  setError('')
-  try {
-    const res = await fetch('/api/recommend', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ vibe, seeds, refs })
-    })
-    const data = await res.json()
-    if (res.status === 429) {
-      setError(data.error)
-      setLoading(false)
-      return
+    if (!vibe && !seeds && !refs) return
+    setLoading(true)
+    setResults([])
+    setError('')
+    try {
+      const res = await fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vibe, seeds, refs })
+      })
+      const data = await res.json()
+      if (res.status === 429) {
+        setError(data.error)
+        setLoading(false)
+        return
+      }
+      if (data.error) throw new Error(data.error)
+      setResults(data.artists)
+    } catch (err) {
+      setError('something went wrong, try again')
     }
-    if (data.error) throw new Error(data.error)
-    setResults(data.artists)
-  } catch (err) {
-    setError('something went wrong, try again')
+    setLoading(false)
   }
-  setLoading(false)
-}
 
   return (
     <main className="min-h-screen" style={{backgroundColor: 'var(--color-bg)', color: 'var(--color-text)'}}>
@@ -293,6 +322,12 @@ export default function Home() {
 
                 <p className="text-sm mb-3" style={{color: 'var(--color-muted-strong)'}}>{a.why}</p>
 
+                {/* artist search links */}
+                <div className="mb-3">
+                  <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>listen on</p>
+                  <SearchLinks query={a.name} />
+                </div>
+
                 {/* obscurity */}
                 {a.obscurity ? (
                   <p className="text-xs mb-1" style={{color: 'var(--color-muted-strong)'}}>
@@ -334,23 +369,30 @@ export default function Home() {
                   </div>
                 )}
 
+                {/* tracks + albums, each with search links */}
                 <div className="grid grid-cols-2 gap-4 mt-3">
                   <div>
                     <p className="text-xs uppercase tracking-widest mb-2" style={{color: 'var(--color-muted-strong)'}}>tracks</p>
                     {a.tracks.map((t, j) => (
-                      <p key={j} className="text-sm">
-                        {t.title}
-                        <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{t.year}</span>
-                      </p>
+                      <div key={j} className="mb-2">
+                        <p className="text-sm">
+                          {t.title}
+                          <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{t.year}</span>
+                        </p>
+                        <SearchLinks query={`${a.name} ${t.title}`} compact />
+                      </div>
                     ))}
                   </div>
                   <div>
                     <p className="text-xs uppercase tracking-widest mb-2" style={{color: 'var(--color-muted-strong)'}}>albums</p>
                     {a.albums.map((al, j) => (
-                      <p key={j} className="text-sm">
-                        {al.title}
-                        <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{al.year}</span>
-                      </p>
+                      <div key={j} className="mb-2">
+                        <p className="text-sm">
+                          {al.title}
+                          <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{al.year}</span>
+                        </p>
+                        <SearchLinks query={`${a.name} ${al.title}`} compact />
+                      </div>
                     ))}
                   </div>
                 </div>
