@@ -1,54 +1,85 @@
 import Groq from "groq-sdk"
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+const DEEZER = "https://api.deezer.com"
 
-async function getLastfmData(artistName) {
-  const key = process.env.LASTFM_API_KEY
-  const base = "https://ws.audioscrobbler.com/2.0/"
-  const enc = encodeURIComponent(artistName)
+// obscurity cutoffs based on Deezer fan counts.
+// these are starting guesses, tune them after checking the logs
+const LEVELS = [
+  { max: 1000, label: "extremely underground" },
+  { max: 10000, label: "very underground" },
+  { max: 50000, label: "underground" },
+  { max: 250000, label: "somewhat niche" },
+  { max: Infinity, label: "mainstream" }
+]
 
-  if (!key) {
-    console.warn("LASTFM_API_KEY is missing")
-    return { listeners: 0, tags: [], similar: [], obscurity: null }
+function norm(s) {
+  return String(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+}
+
+async function deezerGet(path) {
+  const res = await fetch(`${DEEZER}${path}`, { signal: AbortSignal.timeout(5000) })
+  const data = await res.json()
+  if (data.error) throw new Error(data.error.message || "deezer error")
+  return data
+}
+
+async function getDeezerData(artistName) {
+  const empty = {
+    onDeezer: false,
+    fans: null,
+    obscurity: null,
+    similar: [],
+    image: null,
+    previewUrl: null,
+    previewTitle: null,
+    deezerUrl: null
   }
 
   try {
-    const [infoRes, similarRes] = await Promise.all([
-      fetch(`${base}?method=artist.getinfo&artist=${enc}&autocorrect=1&api_key=${key}&format=json`),
-      fetch(`${base}?method=artist.getsimilar&artist=${enc}&autocorrect=1&api_key=${key}&format=json&limit=4`)
+    const search = await deezerGet(
+      `/search/artist?q=${encodeURIComponent(artistName)}&limit=5`
+    )
+
+    // only accept an exact name match so we don't enrich the wrong artist
+    const target = norm(artistName)
+    const match = (search.data || []).find(a => norm(a.name) === target)
+    if (!match) return empty
+
+    const [top, related] = await Promise.all([
+      deezerGet(`/artist/${match.id}/top?limit=5`).catch(() => ({ data: [] })),
+      deezerGet(`/artist/${match.id}/related?limit=4`).catch(() => ({ data: [] }))
     ])
 
-    const [infoData, similarData] = await Promise.all([
-      infoRes.json(),
-      similarRes.json()
-    ])
+    const preview = (top.data || []).find(t => t.preview)
+    const fans = typeof match.nb_fan === "number" ? match.nb_fan : null
 
-    if (infoData.error) {
-      console.warn(`Last.fm: ${artistName} ->`, infoData.message)
-      return { listeners: 0, tags: [], similar: [], obscurity: null }
-    }
-
-    const listeners = parseInt(infoData.artist?.stats?.listeners || "0")
-    const tags = infoData.artist?.tags?.tag?.map(t => t.name).slice(0, 4) || []
-    const similar = similarData.similarartists?.artist?.map(a => a.name) || []
+    console.log(`[deezer] ${artistName}: ${fans} fans`)
 
     let obscurity = null
-    if (listeners > 0) {
-      if (listeners < 10000) obscurity = "extremely underground"
-      else if (listeners < 100000) obscurity = "very underground"
-      else if (listeners < 500000) obscurity = "underground"
-      else if (listeners < 2000000) obscurity = "somewhat niche"
-      else obscurity = "mainstream"
+    if (fans !== null) {
+      obscurity = LEVELS.find(l => fans < l.max).label
     }
 
-    return { listeners, tags, similar, obscurity }
-
+    return {
+      onDeezer: true,
+      fans,
+      obscurity,
+      similar: (related.data || []).map(a => a.name),
+      image: match.picture_medium || null,
+      previewUrl: preview?.preview || null,
+      previewTitle: preview?.title || null,
+      deezerUrl: match.link || null
+    }
   } catch (err) {
-    console.warn(`Last.fm failed for ${artistName}:`, err.message)
-    return { listeners: 0, tags: [], similar: [], obscurity: null }
+    console.warn(`Deezer failed for ${artistName}:`, err.message)
+    return empty
   }
 }
-
 
 export async function POST(request) {
   try {
@@ -82,7 +113,9 @@ export async function POST(request) {
       "",
       "Rules:",
       "- 6 to 8 artists",
-      "- underground and niche only, no mainstream",
+      "- NEVER include any of the seed artists or artists named in the reference songs/albums",
+      "- underground and niche only, no mainstream, prefer artists with very small followings",
+      "- only recommend real artists that actually exist",
       "- 2-3 tracks per artist",
       "- 1-2 albums per artist",
       "- return ONLY the JSON, nothing else"
@@ -98,12 +131,18 @@ export async function POST(request) {
     const match = text.match(/\{[\s\S]*\}/)
     if (!match) throw new Error("no JSON found in response")
     const data = JSON.parse(match[0])
+    if (!Array.isArray(data.artists)) throw new Error("bad response format")
 
-    // enrich each artist with Last.fm data
+    // drop any seed artists the model echoed back
+    const seedSet = new Set(
+      (seeds || "").split(",").map(s => norm(s.trim())).filter(Boolean)
+    )
+    const fresh = data.artists.filter(a => !seedSet.has(norm(a.name)))
+
     const enriched = await Promise.all(
-      data.artists.map(async (artist) => {
-        const lastfm = await getLastfmData(artist.name)
-        return { ...artist, ...lastfm }
+      fresh.map(async artist => {
+        const deezer = await getDeezerData(artist.name)
+        return { ...artist, ...deezer }
       })
     )
 
