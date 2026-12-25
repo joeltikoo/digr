@@ -2,7 +2,7 @@
 
 Find underground and niche music you've never heard of.
 
-Describe a vibe, drop some artists you already like, and DIGR uses AI to surface niche artist recommendations the algorithm never shows you — with tracks and albums to start with.
+Describe a vibe, drop some artists you already like, and DIGR uses AI to surface niche artist recommendations the algorithm never shows you, with real obscurity scores, 30-second previews, and tracks and albums to start with.
 
 **Live at: [https://digr.cc.cd](https://digr.cc.cd) || [digrai.vercel.app](https://digrai.vercel.app)**
 
@@ -12,15 +12,20 @@ Describe a vibe, drop some artists you already like, and DIGR uses AI to surface
 
 - Describe a vibe in plain text and get matched underground artists
 - Drop seed artists or reference songs/albums for more precise results
-- Get track and album recommendations for each artist
-- Clean, minimal UI — no account needed, free to use
+- Obscurity rating for each artist, based on Deezer fan counts
+- 30-second audio previews and artist photos, right on the card
+- Similar artist suggestions
+- Track and album recommendations for each artist
+- Light and dark mode
+- Clean, minimal UI. No account needed, free to use
 
 ## Tech Stack
 
-- **Next.js** — frontend and API routes
-- **Tailwind CSS** — styling
-- **Groq API** (Llama 3.3 70b) — AI recommendations engine
-- **Vercel** — deployment
+- **Next.js**: frontend and API routes
+- **Tailwind CSS**: styling
+- **Groq API** (`openai/gpt-oss-120b`): AI recommendations engine
+- **Deezer public API**: artist enrichment (fan counts, previews, similar artists). No API key needed
+- **Vercel**: deployment
 
 ## Running Locally
 
@@ -42,7 +47,12 @@ Create a `.env.local` file in the root:
 GROQ_API_KEY=your_key_here
 ```
 
-Get a free Groq API key at [console.groq.com](https://console.groq.com)
+Optional: override the model without touching code (useful when Groq retires models):
+```
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+Get a free Groq API key at [console.groq.com](https://console.groq.com). Deezer needs no key.
 
 **4. Run the dev server**
 ```bash
