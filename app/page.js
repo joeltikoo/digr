@@ -781,8 +781,16 @@ export default function Home() {
                     {a.tracks.map((t, j) => (
                       <div key={j} className="mb-2">
                         <p className="text-sm">
-                          {t.title}
-                          <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{t.year}</span>
+                          {t.url ? (
+                            <a href={t.url} target="_blank" rel="noopener noreferrer" className="hover:underline" title="Open on Deezer">
+                              {t.title}
+                            </a>
+                          ) : (
+                            t.title
+                          )}
+                          {t.year && (
+                            <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{t.year}</span>
+                          )}
                         </p>
                         <SearchLinks query={`${a.name} ${t.title}`} compact />
                       </div>
@@ -793,14 +801,27 @@ export default function Home() {
                     {a.albums.map((al, j) => (
                       <div key={j} className="mb-2">
                         <p className="text-sm">
-                          {al.title}
-                          <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{al.year}</span>
+                          {al.url ? (
+                            <a href={al.url} target="_blank" rel="noopener noreferrer" className="hover:underline" title="Open on Deezer">
+                              {al.title}
+                            </a>
+                          ) : (
+                            al.title
+                          )}
+                          {al.year && (
+                            <span className="ml-2" style={{color: 'var(--color-muted-strong)'}}>{al.year}</span>
+                          )}
                         </p>
                         <SearchLinks query={`${a.name} ${al.title}`} compact />
                       </div>
                     ))}
                   </div>
                 </div>
+                {a.onDeezer === false && (
+                  <p className="text-xs mt-1" style={{color: 'var(--color-muted-strong)'}}>
+                    couldn&apos;t verify these tracks, they&apos;re AI suggestions
+                  </p>
+                )}
               </div>
             ))}
           </div>
