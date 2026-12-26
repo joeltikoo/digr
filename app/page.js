@@ -1,9 +1,369 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 
 // keeps track of whichever clip is playing so only one plays at a time
 let currentAudio = null
+
+// ---------- dig score card settings ----------
+const SITE_URL = 'digr.cc.cd'
+const CARD_W = 1080
+const CARD_H = 1350
+const CARD_ACCENT = '#d4f542' // must be a 6-digit hex
+const MAINSTREAM_FANS = 250000 // fans at which an artist scores 0% underground
+const CARD_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+
+// 0 fans = 100%, 250k+ fans = 0%. square-root scale so small differences
+// between tiny artists still show up (about 1,240 fans -> 93%)
+function artistScore(fans) {
+  return Math.max(0, Math.min(100, 100 * (1 - Math.sqrt(fans / MAINSTREAM_FANS))))
+}
+
+function computeDigScore(results) {
+  const rated = results.filter(a => a.onDeezer && typeof a.fans === 'number')
+  if (rated.length === 0) return null
+
+  const scores = rated.map(a => artistScore(a.fans))
+  const score = Math.round(scores.reduce((x, y) => x + y, 0) / scores.length)
+
+  const sorted = rated.map(a => a.fans).sort((x, y) => x - y)
+  const mid = Math.floor(sorted.length / 2)
+  const medianFans =
+    sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+
+  // show the most underground artists that have a photo
+  const featured = rated
+    .filter(a => a.image)
+    .sort((x, y) => x.fans - y.fans)
+    .slice(0, 4)
+
+  return { score, medianFans, ratedCount: rated.length, featured }
+}
+
+function promptText(q) {
+  if (!q) return ''
+  if (q.vibe) return q.vibe
+  if (q.seeds) return `like ${q.seeds}`
+  return q.refs || ''
+}
+
+function loadImage(src) {
+  return new Promise(resolve => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    img.src = src
+  })
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let t = text
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1)
+  return t.trimEnd() + '…'
+}
+
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines = []
+  let line = ''
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w
+    if (line && ctx.measureText(test).width > maxWidth) {
+      lines.push(line)
+      line = w
+    } else {
+      line = test
+    }
+  }
+  if (line) lines.push(line)
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines)
+    kept[maxLines - 1] = fitText(ctx, kept[maxLines - 1] + '…', maxWidth)
+    return kept
+  }
+  return lines
+}
+
+async function renderCard({ stats, query }) {
+  const canvas = document.createElement('canvas')
+  canvas.width = CARD_W
+  canvas.height = CARD_H
+  const ctx = canvas.getContext('2d')
+  const pad = 80
+  const inner = CARD_W - pad * 2
+
+  // background + soft glow
+  ctx.fillStyle = '#0a0a0a'
+  ctx.fillRect(0, 0, CARD_W, CARD_H)
+  const glow = ctx.createRadialGradient(CARD_W / 2, 0, 0, CARD_W / 2, 0, 900)
+  glow.addColorStop(0, CARD_ACCENT)
+  glow.addColorStop(1, CARD_ACCENT + '00')
+  ctx.globalAlpha = 0.16
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, CARD_W, CARD_H)
+  ctx.globalAlpha = 1
+
+  // border
+  roundRectPath(ctx, 24, 24, CARD_W - 48, CARD_H - 48, 36)
+  ctx.strokeStyle = '#222'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.textBaseline = 'alphabetic'
+
+  // header
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `800 52px ${CARD_FONT}`
+  ctx.fillText('DIGR', pad, 140)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#888888'
+  ctx.font = `700 26px ${CARD_FONT}`
+  ctx.fillText('DIG SCORE', CARD_W - pad, 138)
+
+  // artist photos
+  let y = 200
+  const feat = stats.featured
+  if (feat.length > 0) {
+    const imgs = await Promise.all(
+      feat.map(a => loadImage(`/api/img?url=${encodeURIComponent(a.image)}`))
+    )
+    const d = 200
+    const gap = 40
+    const total = feat.length * d + (feat.length - 1) * gap
+    const startX = (CARD_W - total) / 2
+
+    feat.forEach((a, i) => {
+      const x = startX + i * (d + gap)
+      const cx = x + d / 2
+      const cy = y + d / 2
+      const img = imgs[i]
+
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(cx, cy, d / 2, 0, Math.PI * 2)
+      ctx.closePath()
+      ctx.clip()
+      if (img) {
+        const s = Math.min(img.width, img.height)
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x, y, d, d)
+      } else {
+        ctx.fillStyle = '#1a1a1a'
+        ctx.fillRect(x, y, d, d)
+        ctx.fillStyle = '#666666'
+        ctx.font = `800 80px ${CARD_FONT}`
+        ctx.textAlign = 'center'
+        ctx.fillText((a.name[0] || '?').toUpperCase(), cx, cy + 28)
+      }
+      ctx.restore()
+
+      ctx.beginPath()
+      ctx.arc(cx, cy, d / 2 + 6, 0, Math.PI * 2)
+      ctx.strokeStyle = '#2a2a2a'
+      ctx.lineWidth = 3
+      ctx.stroke()
+
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#bbbbbb'
+      ctx.font = `600 26px ${CARD_FONT}`
+      ctx.fillText(fitText(ctx, a.name, d + gap - 8), cx, y + d + 52)
+    })
+
+    y += d + 52 + 50
+  }
+
+  // the vibe prompt
+  const text = promptText(query)
+  if (text) {
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#777777'
+    ctx.font = `700 24px ${CARD_FONT}`
+    ctx.fillText('THE VIBE', pad, y + 30)
+    ctx.fillStyle = '#f2f2f2'
+    ctx.font = `italic 600 46px ${CARD_FONT}`
+    const lines = wrapLines(ctx, `“${text}”`, inner, 3)
+    lines.forEach((l, i) => ctx.fillText(l, pad, y + 100 + i * 60))
+  }
+
+  // big score
+  ctx.textAlign = 'left'
+  ctx.fillStyle = CARD_ACCENT
+  ctx.font = `800 280px ${CARD_FONT}`
+  const num = String(stats.score)
+  ctx.fillText(num, pad, 1020)
+  const numW = ctx.measureText(num).width
+  ctx.font = `800 140px ${CARD_FONT}`
+  ctx.fillText('%', pad + numW + 10, 1020)
+
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `800 64px ${CARD_FONT}`
+  ctx.fillText('UNDERGROUND', pad, 1100)
+
+  // meter
+  roundRectPath(ctx, pad, 1140, inner, 18, 9)
+  ctx.fillStyle = '#1e1e1e'
+  ctx.fill()
+  const fillW = Math.max(18, (inner * stats.score) / 100)
+  roundRectPath(ctx, pad, 1140, fillW, 18, 9)
+  ctx.fillStyle = CARD_ACCENT
+  ctx.fill()
+
+  // stat line
+  ctx.fillStyle = '#bbbbbb'
+  ctx.font = `600 32px ${CARD_FONT}`
+  const fanWord = stats.medianFans === 1 ? 'fan' : 'fans'
+  ctx.fillText(
+    fitText(
+      ctx,
+      `${stats.ratedCount} artists dug · median ${stats.medianFans.toLocaleString()} ${fanWord} on Deezer`,
+      inner
+    ),
+    pad,
+    1215
+  )
+
+  // footer
+  ctx.beginPath()
+  ctx.moveTo(pad, 1250)
+  ctx.lineTo(CARD_W - pad, 1250)
+  ctx.strokeStyle = '#222222'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `800 32px ${CARD_FONT}`
+  ctx.fillText(SITE_URL, pad, 1300)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#777777'
+  ctx.font = `600 26px ${CARD_FONT}`
+  ctx.fillText('find music you’ve never heard of', CARD_W - pad, 1298)
+
+  return canvas
+}
+
+function DigScoreCard({ results, query }) {
+  const stats = useMemo(() => computeDigScore(results), [results])
+  const [busy, setBusy] = useState(false)
+  const [url, setUrl] = useState(null)
+  const [blob, setBlob] = useState(null)
+  const [failed, setFailed] = useState(false)
+
+  // free the preview URL when it changes or the component goes away
+  useEffect(() => {
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [url])
+
+  if (!stats) return null
+
+  async function generate() {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const canvas = await renderCard({ stats, query })
+      const b = await new Promise(res => canvas.toBlob(res, 'image/png'))
+      if (!b) throw new Error('could not create image')
+      setBlob(b)
+      setUrl(URL.createObjectURL(b))
+    } catch (err) {
+      setFailed(true)
+    }
+    setBusy(false)
+  }
+
+  function download() {
+    if (!url) return
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'digr-dig-score.png'
+    a.click()
+  }
+
+  async function share() {
+    if (!blob) return
+    const file = new File([blob], 'digr-dig-score.png', { type: 'image/png' })
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: 'My DIGR Dig Score',
+          text: `${stats.score}% underground on DIGR — ${SITE_URL}`
+        })
+      } catch {
+        // user closed the share sheet
+      }
+    } else {
+      download()
+    }
+  }
+
+  const canShare = typeof navigator !== 'undefined' && !!navigator.canShare
+
+  return (
+    <div className="border rounded-lg p-4" style={{borderColor: 'var(--color-border)'}}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm">
+          your dig score: <span className="font-bold">{stats.score}%</span> underground
+        </p>
+        <button
+          onClick={generate}
+          disabled={busy}
+          className="text-xs border rounded px-3 py-1.5 transition hover:opacity-80 disabled:opacity-40 shrink-0"
+          style={{borderColor: 'var(--color-border)', color: 'var(--color-muted)'}}
+        >
+          {busy ? 'making card...' : url ? 'remake card' : 'make shareable card'}
+        </button>
+      </div>
+
+      {failed && (
+        <p className="text-xs mt-3 text-red-400">couldn&apos;t make the card, try again</p>
+      )}
+
+      {url && (
+        <div className="mt-4">
+          <img
+            src={url}
+            alt="Your DIGR dig score card"
+            className="w-full max-w-xs mx-auto rounded-lg border"
+            style={{borderColor: 'var(--color-border)'}}
+          />
+          <div className="flex gap-2 justify-center mt-3">
+            <button
+              onClick={download}
+              className="text-xs font-bold rounded px-4 py-2 transition hover:opacity-80"
+              style={{backgroundColor: 'var(--color-accent)', color: 'var(--color-accent-text)'}}
+            >
+              download png
+            </button>
+            {canShare && (
+              <button
+                onClick={share}
+                className="text-xs border rounded px-4 py-2 transition hover:opacity-80"
+                style={{borderColor: 'var(--color-border)', color: 'var(--color-muted)'}}
+              >
+                share
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const PLATFORMS = [
   {
@@ -211,6 +571,8 @@ export default function Home() {
   const [seeds, setSeeds] = useState('')
   const [refs, setRefs] = useState('')
   const [results, setResults] = useState([])
+  const [lastQuery, setLastQuery] = useState(null)
+  const [runId, setRunId] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -251,6 +613,8 @@ export default function Home() {
       }
       if (data.error) throw new Error(data.error)
       setResults(data.artists)
+      setLastQuery({ vibe, seeds, refs })
+      setRunId(r => r + 1)
     } catch (err) {
       setError('something went wrong, try again')
     }
@@ -333,6 +697,10 @@ export default function Home() {
         {results.length > 0 && (
           <div className="mt-10 flex flex-col gap-5">
             <p className="text-sm" style={{color: 'var(--color-muted)'}}>{results.length} artists found</p>
+
+            {/* DIG SCORE */}
+            <DigScoreCard key={runId} results={results} query={lastQuery} />
+
             {results.map((a, i) => (
               <div key={i} className="border rounded-lg p-5 transition card-hover" style={{borderColor: 'var(--color-border)'}}>
 
