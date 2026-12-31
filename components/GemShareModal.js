@@ -1,15 +1,15 @@
-'use client'
-
-import { useEffect, useState } from 'react'
-import { FORMATS, SITE_URL, renderGem, slugify } from '../lib/gemCard'
-
 export default function GemShareModal({ gem, onClose }) {
   const [format, setFormat] = useState('post')
-  const [url, setUrl] = useState(null)
-  const [blob, setBlob] = useState(null)
-  const [busy, setBusy] = useState(true)
-  const [failed, setFailed] = useState(false)
+  const [rendered, setRendered] = useState(null) // { gem, format, url, blob }
+  const [failedFormat, setFailedFormat] = useState(null)
   const [note, setNote] = useState('')
+
+  // loading / failed / ready are worked out from the state above
+  const ready = !!rendered && rendered.gem === gem && rendered.format === format
+  const url = ready ? rendered.url : null
+  const blob = ready ? rendered.blob : null
+  const failed = !ready && failedFormat === format
+  const busy = !ready && !failed
 
   const link = `https://${SITE_URL}/?seed=${encodeURIComponent(gem.name)}`
   const caption = `Only ${gem.fans.toLocaleString('en-US')} people have ${gem.name} on Deezer. Found them on DIGR: ${link}`
@@ -19,8 +19,6 @@ export default function GemShareModal({ gem, onClose }) {
   useEffect(() => {
     let alive = true
     let objectUrl = null
-    setBusy(true)
-    setFailed(false)
 
     renderGem(gem, format)
       .then(canvas => new Promise(res => canvas.toBlob(res, 'image/png')))
@@ -28,14 +26,10 @@ export default function GemShareModal({ gem, onClose }) {
         if (!alive) return
         if (!b) throw new Error('no image')
         objectUrl = URL.createObjectURL(b)
-        setBlob(b)
-        setUrl(objectUrl)
-        setBusy(false)
+        setRendered({ gem, format, url: objectUrl, blob: b })
       })
       .catch(() => {
-        if (!alive) return
-        setFailed(true)
-        setBusy(false)
+        if (alive) setFailedFormat(format)
       })
 
     return () => {
@@ -141,7 +135,8 @@ export default function GemShareModal({ gem, onClose }) {
         <div className="flex items-center justify-center mb-3 min-h-[200px]">
           {busy && <p className="text-xs" style={{color: 'var(--color-muted)'}}>making your card...</p>}
           {failed && <p className="text-xs text-red-400">couldn&apos;t make the card, close and try again</p>}
-          {!busy && !failed && url && (
+            {!busy && !failed && url && (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={url}
               alt={`DIGR gem card for ${gem.name}`}

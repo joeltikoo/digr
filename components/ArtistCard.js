@@ -22,6 +22,7 @@ export default function ArtistCard({
       <div className="flex justify-between items-start mb-3 gap-3">
         <div className="flex items-center gap-3">
           {a.image && (
+          // eslint-disable-next-line @next/next/no-img-element
             <img
               src={a.image}
               alt=""

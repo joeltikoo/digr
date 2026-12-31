@@ -1,22 +1,44 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+
+const KEY = 'digr-theme'
+const listeners = new Set()
+
+function subscribe(callback) {
+  listeners.add(callback)
+  window.addEventListener('storage', callback)
+  return () => {
+    listeners.delete(callback)
+    window.removeEventListener('storage', callback)
+  }
+}
+
+function getSnapshot() {
+  try {
+    return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+const getServerSnapshot = () => 'dark'
 
 export default function useTheme() {
-  const [theme, setTheme] = useState('dark')
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
+  // keep the <html> class in sync with the theme
   useEffect(() => {
-    const saved = localStorage.getItem('digr-theme')
-    if (saved) setTheme(saved)
-  }, [])
-
-  useEffect(() => {
-    localStorage.setItem('digr-theme', theme)
     document.documentElement.classList.toggle('light', theme === 'light')
   }, [theme])
 
   function toggleTheme() {
-    setTheme(t => (t === 'dark' ? 'light' : 'dark'))
+    try {
+      localStorage.setItem(KEY, theme === 'dark' ? 'light' : 'dark')
+    } catch {
+      // storage blocked, theme just won't persist
+    }
+    listeners.forEach(l => l())
   }
 
   return [theme, toggleTheme]

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import useTheme from '../hooks/useTheme'
 import useTaste from '../hooks/useTaste'
 import useDig from '../hooks/useDig'
@@ -12,15 +12,23 @@ import SkeletonCard from '../components/SkeletonCard'
 import ArtistCard from '../components/ArtistCard'
 import GemShareModal from '../components/GemShareModal'
 
+// reads ?seed=Name from the URL (shared gem links open with the artist prefilled)
+const noopSubscribe = () => () => {}
+const getSeedParam = () =>
+  (new URLSearchParams(window.location.search).get('seed') || '').slice(0, 100)
+const getServerSeedParam = () => ''
+
 export default function Home() {
   const [theme, toggleTheme] = useTheme()
   const { profile, toggleLike, toggleDislike, setReason, markSeen, resetTaste } = useTaste()
   const { results, loading, error, swappingKey, dig, swap } = useDig({ onSeen: markSeen })
 
+  const seedParam = useSyncExternalStore(noopSubscribe, getSeedParam, getServerSeedParam)
   const [vibe, setVibe] = useState('')
-  const [seeds, setSeeds] = useState('')
+  const [seedsEdit, setSeedsEdit] = useState(null) // stays null until the user types
   const [refs, setRefs] = useState('')
   const [gem, setGem] = useState(null)
+  const seeds = seedsEdit ?? seedParam
 
   // links from shared gem cards open with the artist prefilled
   useEffect(() => {
@@ -63,7 +71,7 @@ export default function Home() {
           seeds={seeds}
           refs={refs}
           onVibe={setVibe}
-          onSeeds={setSeeds}
+          onSeeds={setSeedsEdit}
           onRefs={setRefs}
           onDig={() => dig({ vibe, seeds, refs })}
           loading={loading}
