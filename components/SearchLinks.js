@@ -26,4 +26,4 @@ export default function SearchLinks({ query, compact = false }) {
       ))}
     </div>
   )
-}
+}   
