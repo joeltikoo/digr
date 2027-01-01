@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import Image from 'next/image'
+import { useState, useSyncExternalStore, useEffect } from 'react'
 import useTheme from '../hooks/useTheme'
 import useTaste from '../hooks/useTaste'
 import useDig from '../hooks/useDig'
@@ -40,7 +41,10 @@ export default function Home() {
     <main className="min-h-screen" style={{backgroundColor: 'var(--color-bg)', color: 'var(--color-text)'}}>
       {/* NAV */}
       <nav className="border-b px-6 py-4 flex justify-between items-center" style={{borderColor: 'var(--color-border)'}}>
-        <span className="font-bold text-lg tracking-tight">DIGR</span>
+        <span className="flex items-center gap-2 font-bold text-lg tracking-tight">
+        <Image src="/digr_logo_circle.png" alt="" width={28} height={28} className="rounded-full" />
+        DIGR
+        </span>
         <div className="flex items-center gap-3">
           <a
             href="https://github.com/joeltikoo/digr"
