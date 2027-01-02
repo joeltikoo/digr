@@ -12,8 +12,21 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
+  metadataBase: new URL('https://digr.cc.cd'),
   title: "DIGR — find underground music you've never heard of",
   description: "Describe a vibe, drop some artists you like, and DIGR finds underground artists the algorithm never shows you.",
+  openGraph: {
+    title: "DIGR — find underground music you've never heard of",
+    description: "Describe a vibe, drop some artists you like, and DIGR finds underground artists the algorithm never shows you.",
+    url: '/',
+    siteName: 'DIGR',
+    type: 'website'
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: "DIGR — find underground music you've never heard of",
+    description: "Describe a vibe, drop some artists you like, and DIGR finds underground artists the algorithm never shows you."
+  }
 }
 
 export default function RootLayout({ children }) {
